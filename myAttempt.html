@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <input type="text" id="nombre" placeholder="Nombre">
+    <input type="number" id="edad" placeholder="Edad">
+    <button id="boton">Enviar</button>
+
+    <h1 id="salida"></h1>
+
+
+<script>
+
+    document.getElementById("boton").addEventListener("click", function(){
+        let nombre = document.getElementById("nombre").value;
+        let edad = parseInt(document.getElementById("edad").value);
+        let salida = document.getElementById("salida");
+
+    
+
+        if (edad < 18) {
+            salida.textContent = "Lo siento " + nombre + "No puedes ingresar, tienes " + edad + " años.";
+        } else {
+            salida.textContent = "Bienvenido " + nombre + ", tienes " + edad + " años. Puedes ingresar.";
+        }
+    });
+  
+
+</script>
+
+</body>
+</html>

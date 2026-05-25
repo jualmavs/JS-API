@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoundWave — Music Player</title>
+
+  <!-- Google Fonts: Syne (display) + DM Sans (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+
+  <!--
+    ANTI-FLASH SCRIPT: Se ejecuta antes del render para aplicar el tema
+    guardado en localStorage, evitando el parpadeo de color incorrecto.
+  -->
+  <script>
+    (function () {
+      const saved = localStorage.getItem('sw-theme');
+      if (saved) document.documentElement.setAttribute('data-theme', saved);
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════
+       APP SHELL — Layout principal de dos paneles
+  ═══════════════════════════════════════════════ -->
+  <div class="app-shell">
+
+    <!-- ── PANEL IZQUIERDO: Now Playing ── -->
+    <aside class="now-playing-panel" id="nowPlayingPanel">
+
+      <!-- Cabecera con logo y toggle de tema -->
+      <header class="panel-header">
+        <div class="logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+          <span>Las Rolitas</span>
+        </div>
+        <!-- Botón toggle Dark/Light mode -->
+        <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema">
+          <span class="icon-sun">☀</span>
+          <span class="icon-moon">☽</span>
+        </button>
+      </header>
+
+      <!-- Portada tipo vinilo con animación de rotación -->
+      <div class="vinyl-wrapper" id="vinylWrapper">
+        <div class="vinyl-disc" id="vinylDisc">
+          <div class="vinyl-grooves"></div>
+          <div class="vinyl-center">
+            <!-- Imagen del álbum cargada dinámicamente vía JS -->
+            <img id="albumCover" src="https://e-cdns-images.dzcdn.net/images/cover/default.jpg" alt="Portada del álbum" />
+          </div>
+          <div class="vinyl-shine"></div>
+        </div>
+        <!-- Indicador de reproducción activa (punto luminoso) -->
+        <div class="needle" id="needle"></div>
+      </div>
+
+      <!-- Información de la pista actual -->
+      <div class="track-info">
+        <h2 class="track-title" id="trackTitle">Selecciona una canción</h2>
+        <p class="track-artist" id="trackArtist">—</p>
+        <p class="track-album" id="trackAlbum">—</p>
+      </div>
+
+      <!-- Ecualizador animado: 5 barras con alturas aleatorias -->
+      <div class="equalizer" id="equalizer" aria-hidden="true">
+        <div class="eq-bar"></div>
+        <div class="eq-bar"></div>
+        <div class="eq-bar"></div>
+        <div class="eq-bar"></div>
+        <div class="eq-bar"></div>
+      </div>
+
+      <!-- ── Barra de Progreso con soporte de arrastre real ── -->
+      <div class="progress-section">
+        <span class="time-current" id="timeCurrent">0:00</span>
+        <!--
+          .progress-track: área clickeable completa
+          .progress-fill:  barra rellena sincronizada con timeupdate
+          .progress-thumb: manejador de arrastre (drag handle)
+        -->
+        <div class="progress-track" id="progressTrack" role="slider" aria-label="Progreso de la canción">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="progress-thumb" id="progressThumb"></div>
+        </div>
+        <span class="time-total" id="timeTotal">0:00</span>
+      </div>
+
+      <!-- ── Controles de reproducción ── -->
+      <div class="controls">
+        <!-- Shuffle: genera índice aleatorio no repetido -->
+        <button class="ctrl-btn shuffle-btn" id="shuffleBtn" aria-label="Aleatorio" title="Modo aleatorio">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+            <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
+          </svg>
+        </button>
+
+        <!-- Canción anterior -->
+        <button class="ctrl-btn prev-btn" id="prevBtn" aria-label="Anterior">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>
+          </svg>
+        </button>
+
+        <!-- Play / Pause (botón principal) -->
+        <button class="ctrl-btn play-btn" id="playBtn" aria-label="Reproducir">
+          <!-- Ícono play (visible por defecto) -->
+          <svg class="icon-play" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <!-- Ícono pause (oculto por defecto) -->
+          <svg class="icon-pause" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+            <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+          </svg>
+        </button>
+
+        <!-- Siguiente canción -->
+        <button class="ctrl-btn next-btn" id="nextBtn" aria-label="Siguiente">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>
+          </svg>
+        </button>
+
+        <!-- Repeat (placeholder visual) -->
+        <button class="ctrl-btn repeat-btn" id="repeatBtn" aria-label="Repetir" title="Repetir">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+            <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- ── Control de Volumen ── -->
+      <div class="volume-section">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <!--
+          input[type=range] para el volumen.
+          min="0" max="1" step="0.01" sincronizado con audio.volume
+        -->
+        <input
+          type="range"
+          id="volumeSlider"
+          class="volume-slider"
+          min="0" max="1" step="0.01" value="0.8"
+          aria-label="Volumen"
+        />
+        <span class="volume-label" id="volumeLabel">80%</span>
+      </div>
+
+      <!-- ── Contador de escucha acumulado (persistido en localStorage) ── -->
+      <div class="listen-counter">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+        Escuchado: <span id="listenTime">00:00:00</span>
+      </div>
+
+    </aside>
+
+    <!-- ── PANEL DERECHO: Biblioteca / Búsqueda ── -->
+    <main class="library-panel">
+
+      <!-- Cabecera de la biblioteca -->
+      <div class="library-header">
+        <div>
+          <h1 class="library-title">Biblioteca</h1>
+          <p class="library-subtitle" id="trackCount">Cargando canciones…</p>
+        </div>
+
+        <!-- Input de búsqueda en tiempo real -->
+        <div class="search-wrapper">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="text"
+            id="searchInput"
+            class="search-input"
+            placeholder="Buscar título, artista o álbum…"
+            aria-label="Buscar canciones"
+            autocomplete="off"
+          />
+          <!-- Botón limpiar búsqueda -->
+          <button class="search-clear" id="searchClear" aria-label="Limpiar búsqueda" style="display:none">✕</button>
+        </div>
+      </div>
+
+      <!-- Estado de carga / error -->
+      <div class="load-state" id="loadState">
+        <div class="spinner" aria-label="Cargando"></div>
+        <p>Conectando con Deezer…</p>
+      </div>
+
+      <!-- Lista de pistas — generada dinámicamente por JS -->
+      <ul class="track-list" id="trackList" role="listbox" aria-label="Lista de canciones"></ul>
+
+      <!-- Mensaje de lista vacía (búsqueda sin resultados) -->
+      <div class="empty-state" id="emptyState" style="display:none">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <p>Sin resultados para "<span id="emptyQuery"></span>"</p>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Elemento de audio nativo (oculto) -->
+  <audio id="audioPlayer" preload="metadata"></audio>
+
+  <script src="./app.js"></script>
+</body>
+</html>
